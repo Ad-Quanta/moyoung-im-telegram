@@ -1,27 +1,46 @@
-# mautrix-telegram
-![Languages](https://img.shields.io/github/languages/top/mautrix/telegram.svg)
-[![License](https://img.shields.io/github/license/mautrix/telegram.svg)](LICENSE)
-[![Release](https://img.shields.io/github/release/mautrix/telegram/all.svg)](https://github.com/mautrix/telegram/releases)
-[![GitLab CI](https://mau.dev/mautrix/telegram/badges/main/pipeline.svg)](https://mau.dev/mautrix/telegram/container_registry)
+# moyoung-im-telegram
 
-A Matrix-Telegram puppeting/relaybot bridge.
+这是面向 moyoung-im 收件箱模式的 Telegram Gateway。仓库保留 Telegram MTProto、登录、媒体和协议解析能力，运行时通过内网接口向 im-router 提供账号和消息能力。
 
-## Sponsors
-* [Joel Lehtonen / Zouppen](https://github.com/zouppen)
+## 必要环境变量
 
-## Documentation
-All setup and usage instructions are located on
-[docs.mau.fi](https://docs.mau.fi/bridges/go/telegram/index.html).
-Some quick links:
+- `TELEGRAM_API_ID` Telegram 应用 ID
+- `TELEGRAM_API_HASH` Telegram 应用 Hash
+- `TELEGRAM_GATEWAY_TOKEN` im-router 调用 Gateway 的内网令牌
+- `TELEGRAM_DATA_DIR` Telegram 授权文件目录，默认 `/data`
+- `TELEGRAM_LISTEN_ADDR` HTTP 监听地址，默认 `:29317`
+- `TELEGRAM_ROUTER_URL` im-router 地址，例如 `http://im-router:8080`
+- `TELEGRAM_ROUTER_TOKEN` Gateway 推送 Inbox 事件时使用的令牌
 
-* [Bridge setup](https://docs.mau.fi/bridges/go/setup.html?bridge=telegram)
-  (or [with Docker](https://docs.mau.fi/bridges/general/docker-setup.html?bridge=telegram))
-* Basic usage: [Authentication](https://docs.mau.fi/bridges/go/telegram/authentication.html)
+## 健康检查
 
-### Features & Roadmap
-[ROADMAP.md](ROADMAP.md) contains a general overview of what is supported by the bridge.
+- `GET /health`
+- `GET /ready`
 
-## Discussion
-Matrix room: [`#telegram:maunium.net`](https://matrix.to/#/#telegram:maunium.net)
+## 内网接口
 
-Telegram chat: [`mautrix_telegram`](https://t.me/mautrix_telegram) (bridged to Matrix room)
+所有 `/internal/` 接口都要求：
+
+```text
+Authorization: Bearer <TELEGRAM_GATEWAY_TOKEN>
+```
+
+当前接口：
+
+- `POST /internal/v1/bindings/{id}/login`
+- `GET /internal/v1/bindings/{id}`
+- `POST /internal/v1/bindings/{id}/password`
+- `POST /internal/v1/bindings/{id}/send` 发送文字、图片或 OGG 语音。
+- `POST /internal/v1/bindings/{id}/media` 读取当前绑定消息里的图片或音频。下载上限为 20 MiB。
+- `DELETE /internal/v1/bindings/{id}`
+
+Gateway 向 `${TELEGRAM_ROUTER_URL}/internal/telegram/events` 推送已授权绑定的新消息。事件失败时按指数退避重试，单个绑定最多缓存 1000 条事件。
+
+绑定 ID 使用 UUID 格式。二维码、登录状态和授权资料都按绑定目录隔离。
+
+## 连接与资源限制
+
+- 已授权的绑定保持 MTProto 长连接。查询绑定状态仅读取本地快照。进程重启后，各已保存绑定在 15 秒内错开恢复。
+- Gateway 重建客户端采用带随机抖动的指数退避，基准间隔从 5 秒逐步增至 2 分钟。授权失效时停止重建；重建前会遵守 Telegram 返回的 `FLOOD_WAIT` 时间。
+- 单实例最多同时处理 4 个下载请求、8 个发送请求和 16 个向 Router 发出的事件请求。下载或发送满载时 Gateway 返回 HTTP 429。
+- 每绑定的事件队列在内存中保存最多 1000 条事件。队列满时丢弃新事件并汇总记录，单条事件最多尝试投递 8 次。

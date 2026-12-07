@@ -3,14 +3,15 @@ ARG DOCKER_HUB="docker.io"
 FROM ${DOCKER_HUB}/alpine:3.24
 
 ENV UID=1337 \
-    GID=1337
+    GID=1337 \
+    TELEGRAM_DATA_DIR=/data
 
-RUN apk add --no-cache ffmpeg su-exec ca-certificates bash jq curl yq-go lottieconverter
+RUN apk add --no-cache su-exec ca-certificates curl
 
 ARG EXECUTABLE=./mautrix-telegram
 COPY $EXECUTABLE /usr/bin/mautrix-telegram
 COPY ./docker-run.sh /docker-run.sh
-ENV BRIDGEV2=1
+
 VOLUME /data
 WORKDIR /data
 
