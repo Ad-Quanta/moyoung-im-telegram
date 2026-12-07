@@ -236,8 +236,9 @@ func (s *Service) run(a *account) {
 		client := telegram.NewClient(s.cfg.APIID, s.cfg.APIHash, telegram.Options{
 			SessionStorage: sessionFile(filepath.Join(a.dir, "session.json")),
 			UpdateHandler:  updateManager,
-			Device:         telegram.DeviceConfig{DeviceModel: "MoYoung Telegram Gateway"},
-			Logger:         zap.NewNop(),
+			// 新登录和重连都通过 MTProto 上报 Chrome 设备型号。
+			Device: telegram.DeviceConfig{DeviceModel: "Chrome"},
+			Logger: zap.NewNop(),
 		})
 		loginCtx, stopLogin := context.WithTimeout(a.ctx, loginTimeout)
 		timeout := context.AfterFunc(loginCtx, func() {

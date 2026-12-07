@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -92,6 +93,9 @@ func (s *Service) downloadMedia(w http.ResponseWriter, r *http.Request) {
 	if dc > 0 {
 		pool, err := client.DC(ctx, dc, 1)
 		if err != nil {
+			// 保留数据中心连接的原始错误，便于区分拨号和授权迁移失败。
+			slog.WarnContext(ctx, "Telegram 媒体数据中心连接失败",
+				"dc_id", dc, "message_id", input.MessageID, "error", err)
 			writeError(w, http.StatusBadGateway, "连接 Telegram 媒体数据中心失败")
 			return
 		}
