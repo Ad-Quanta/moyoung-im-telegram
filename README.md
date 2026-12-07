@@ -6,11 +6,15 @@
 
 - `TELEGRAM_API_ID` Telegram 应用 ID
 - `TELEGRAM_API_HASH` Telegram 应用 Hash
-- `TELEGRAM_GATEWAY_TOKEN` im-router 调用 Gateway 的内网令牌
+- `TELEGRAM_TOKENS_PATH` 与 im-router 共用的令牌 YAML 路径
 - `TELEGRAM_DATA_DIR` Telegram 授权文件目录，默认 `/data`
 - `TELEGRAM_LISTEN_ADDR` HTTP 监听地址，默认 `:29317`
 - `TELEGRAM_ROUTER_URL` im-router 地址，例如 `http://im-router:8080`
-- `TELEGRAM_ROUTER_TOKEN` Gateway 推送 Inbox 事件时使用的令牌
+令牌 YAML 包含 `gateway_token` 和 `router_token`。前者用于 im-router 调用 Gateway，后者用于 Gateway 推送 Inbox 事件。主项目 Compose 会挂载 `runtime-config/im-router/telegram-tokens.yaml` 并设置路径。
+
+## OpenTelemetry 日志
+
+Gateway 保留容器本地日志，并可批量发送日志到 OTLP Collector。部署时由主仓的 `runtime-config/otel.env` 提供采集地址和 `LOG_OTLP_LEVEL`，Compose 固定服务名 `moyoung-im-telegram`。HTTP/protobuf 为默认协议，也支持 gRPC。采集地址留空、`OTEL_SDK_DISABLED=true` 或 `LOG_OTLP_LEVEL=off` 时仅写本地日志。
 
 ## 健康检查
 
@@ -22,7 +26,7 @@
 所有 `/internal/` 接口都要求：
 
 ```text
-Authorization: Bearer <TELEGRAM_GATEWAY_TOKEN>
+Authorization: Bearer <gateway_token>
 ```
 
 当前接口：

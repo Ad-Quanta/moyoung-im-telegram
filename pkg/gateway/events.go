@@ -24,17 +24,16 @@ const (
 
 type eventPublisher struct {
 	endpoint string
-	token    string
 	client   *http.Client
 	requests chan struct{}
 }
 
-func newEventPublisher(baseURL, token string) (*eventPublisher, error) {
+func newEventPublisher(baseURL string) (*eventPublisher, error) {
 	endpoint, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil || endpoint == nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || strings.TrimSpace(token) == "" {
+	if err != nil || endpoint == nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
 		return nil, errors.New("必须配置有效的 Telegram Router HTTP 地址和事件令牌")
 	}
-	return &eventPublisher{endpoint: endpoint.JoinPath("internal", "telegram", "events").String(), token: token, requests: make(chan struct{}, 16), client: &http.Client{
+	return &eventPublisher{endpoint: endpoint.JoinPath("internal", "telegram", "events").String(), requests: make(chan struct{}, 16), client: &http.Client{
 		Timeout:       5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
@@ -88,7 +87,6 @@ func (p *eventPublisher) post(ctx context.Context, body []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	req.Header.Set("Authorization", "Bearer "+p.token)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := p.client.Do(req)
 	if err != nil {

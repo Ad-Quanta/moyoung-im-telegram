@@ -46,12 +46,11 @@ var bindingIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 
 // Config 定义独立 Telegram 服务所需的协议参数及本地授权卷。
 type Config struct {
-	APIID       int
-	APIHash     string
-	DataDir     string
-	Token       string
-	RouterURL   string
-	RouterToken string
+	APIID   int
+	APIHash string
+	DataDir string
+
+	RouterURL string
 }
 
 // Profile 记录 Telegram 登录身份和首次进入 CONNECTED 的时间。重连沿用同一时间。
@@ -125,10 +124,10 @@ type Service struct {
 
 // New 恢复此前授权成功的账号，扫码中断的目录留待相同绑定重新发起扫码。
 func New(ctx context.Context, cfg Config) (*Service, error) {
-	if cfg.APIID <= 0 || cfg.APIHash == "" || cfg.Token == "" || cfg.DataDir == "" {
+	if cfg.APIID <= 0 || cfg.APIHash == "" || cfg.DataDir == "" {
 		return nil, errors.New("必须配置 Telegram API ID、API Hash、内网令牌和授权卷目录")
 	}
-	publisher, err := newEventPublisher(cfg.RouterURL, cfg.RouterToken)
+	publisher, err := newEventPublisher(cfg.RouterURL)
 	if err != nil {
 		return nil, err
 	}

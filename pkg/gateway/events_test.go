@@ -28,7 +28,7 @@ func TestEventPublisher(t *testing.T) {
 			var bodies [][]byte
 			// 模拟 Router 在绑定就绪前拒绝接收，以及服务短暂不可用。
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodPost || r.URL.Path != "/internal/telegram/events" || r.Header.Get("Authorization") != "Bearer test-token" || r.Header.Get("Content-Type") != "application/json" {
+				if r.Method != http.MethodPost || r.URL.Path != "/internal/telegram/events" || r.Header.Get("Authorization") != "" || r.Header.Get("Content-Type") != "application/json" {
 					t.Error("事件请求的路径、方法或请求头不符合协议")
 				}
 				body, err := io.ReadAll(r.Body)
@@ -44,7 +44,7 @@ func TestEventPublisher(t *testing.T) {
 				w.WriteHeader(test.statuses[len(bodies)-1])
 			}))
 			defer server.Close()
-			publisher, err := newEventPublisher(server.URL, "test-token")
+			publisher, err := newEventPublisher(server.URL)
 			if err != nil {
 				t.Fatal(err)
 			}

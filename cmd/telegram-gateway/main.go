@@ -8,31 +8,53 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"go.mau.fi/mautrix-telegram/pkg/gateway"
+	"go.mau.fi/mautrix-telegram/pkg/telemetry"
 )
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("Telegram Gateway 退出", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run() (runErr error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	apiID, _ := strconv.Atoi(os.Getenv("TELEGRAM_API_ID"))
+	// OTLP 是容器本地日志之外的额外出口；初始化失败不会阻止 Gateway 启动。
+	rt := telemetry.New()
+	defer func() {
+		// 先记录退出原因，再关闭批处理 exporter，保证启动失败也能上报。
+		if runErr != nil {
+			slog.Error("Telegram Gateway 退出", "error", runErr)
+		}
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := rt.Shutdown(shutdown); err != nil {
+			slog.Warn("OTLP 日志刷新失败", "error", err)
+		}
+	}()
+	// 在读取授权卷或启动 HTTP 之前报告缺少的 Telegram 应用凭据。
+	apiID, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("TELEGRAM_API_ID")), 10, 32)
+	if err != nil || apiID <= 0 {
+		return errors.New("TELEGRAM_API_ID 必须为有效的正整数")
+	}
+	apiHash := strings.TrimSpace(os.Getenv("TELEGRAM_API_HASH"))
+	if apiHash == "" {
+		return errors.New("必须配置 TELEGRAM_API_HASH")
+	}
 	dataDir := os.Getenv("TELEGRAM_DATA_DIR")
 	if dataDir == "" {
 		dataDir = "/data"
 	}
 	service, err := gateway.New(ctx, gateway.Config{
-		APIID: apiID, APIHash: os.Getenv("TELEGRAM_API_HASH"),
-		DataDir: dataDir, Token: os.Getenv("TELEGRAM_GATEWAY_TOKEN"),
-		RouterURL: os.Getenv("TELEGRAM_ROUTER_URL"), RouterToken: os.Getenv("TELEGRAM_ROUTER_TOKEN"),
+		APIID: int(apiID), APIHash: apiHash,
+		DataDir:   dataDir,
+		RouterURL: os.Getenv("TELEGRAM_ROUTER_URL"),
 	})
 	if err != nil {
 		return err

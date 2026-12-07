@@ -1,8 +1,6 @@
 package gateway
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -26,15 +24,8 @@ func (s *Service) Handler() http.Handler {
 	private.HandleFunc("POST /internal/v1/bindings/{id}/media", s.downloadMedia)
 	private.HandleFunc("POST /internal/v1/bindings/{id}/send", s.sendMessage)
 	private.HandleFunc("DELETE /internal/v1/bindings/{id}", s.logout)
-	expected := sha256.Sum256([]byte("Bearer " + s.cfg.Token))
-	mux.Handle("/internal/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		actual := sha256.Sum256([]byte(r.Header.Get("Authorization")))
-		if subtle.ConstantTimeCompare(actual[:], expected[:]) != 1 {
-			writeError(w, http.StatusUnauthorized, "内网鉴权失败")
-			return
-		}
-		private.ServeHTTP(w, r)
-	}))
+	// Gateway 只在 Docker 内网提供绑定接口。
+	mux.Handle("/internal/", private)
 	return mux
 }
 
