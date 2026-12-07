@@ -90,7 +90,8 @@ func (s *Service) downloadMedia(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusRequestEntityTooLarge, "Telegram 媒体超过下载限制")
 		return
 	}
-	if dc > 0 {
+	// 媒体与主连接位于同一数据中心时，直接复用已授权的主客户端。
+	if dc > 0 && dc != client.Config().ThisDC {
 		pool, err := client.DC(ctx, dc, 1)
 		if err != nil {
 			// 保留数据中心连接的原始错误，便于区分拨号和授权迁移失败。
