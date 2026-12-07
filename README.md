@@ -6,11 +6,9 @@
 
 - `TELEGRAM_API_ID` Telegram 应用 ID
 - `TELEGRAM_API_HASH` Telegram 应用 Hash
-- `TELEGRAM_TOKENS_PATH` 与 im-router 共用的令牌 YAML 路径
 - `TELEGRAM_DATA_DIR` Telegram 授权文件目录，默认 `/data`
 - `TELEGRAM_LISTEN_ADDR` HTTP 监听地址，默认 `:29317`
 - `TELEGRAM_ROUTER_URL` im-router 地址，例如 `http://im-router:8080`
-令牌 YAML 包含 `gateway_token` 和 `router_token`。前者用于 im-router 调用 Gateway，后者用于 Gateway 推送 Inbox 事件。主项目 Compose 会挂载 `runtime-config/im-router/telegram-tokens.yaml` 并设置路径。
 
 ## OpenTelemetry 日志
 
@@ -23,13 +21,7 @@ Gateway 保留容器本地日志，并可批量发送日志到 OTLP Collector。
 
 ## 内网接口
 
-所有 `/internal/` 接口都要求：
-
-```text
-Authorization: Bearer <gateway_token>
-```
-
-当前接口：
+Gateway 在项目容器网络内提供以下接口：
 
 - `POST /internal/v1/bindings/{id}/login`
 - `GET /internal/v1/bindings/{id}`
