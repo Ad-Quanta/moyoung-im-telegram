@@ -5,12 +5,67 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"go.mau.fi/mautrix-telegram/pkg/gotd/tgerr"
 )
+
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	if r.status == 0 {
+		r.status = code
+	}
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(p)
+}
+
+func accessLogLevel(method, path string, status int) slog.Level {
+	switch {
+	case status >= 500:
+		return slog.LevelError
+	case status >= 400:
+		return slog.LevelWarn
+	case method == http.MethodGet && status < 400 && (path == "/ready" || path == "/health" || strings.HasPrefix(path, "/internal/v1/bindings/")):
+		// 绑定状态探测与容器健康检查的成功请求量较大，降为 Debug 避免污染 Info 日志。
+		return slog.LevelDebug
+	default:
+		return slog.LevelInfo
+	}
+}
+
+func withAccessLog(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		rec := &statusRecorder{ResponseWriter: w}
+		next.ServeHTTP(rec, r)
+		status := rec.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		slog.Log(r.Context(), accessLogLevel(r.Method, r.URL.Path, status), "http request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", status,
+			"duration_ms", time.Since(started).Milliseconds(),
+		)
+	})
+}
 
 // Handler 提供内网授权接口。绑定 ID 由 Router 生成并随每次调用传入。
 func (s *Service) Handler() http.Handler {
@@ -26,7 +81,7 @@ func (s *Service) Handler() http.Handler {
 	private.HandleFunc("DELETE /internal/v1/bindings/{id}", s.logout)
 	// Gateway 只在 Docker 内网提供绑定接口。
 	mux.Handle("/internal/", private)
-	return mux
+	return withAccessLog(mux)
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {
